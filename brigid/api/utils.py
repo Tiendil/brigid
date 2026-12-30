@@ -8,22 +8,29 @@ from brigid.domain.types import UrlPath
 
 
 def parse_accept_language(accept_language):
-    languages = accept_language.split(",")
-
-    parsed_languages = []
-
-    for language in languages:
-        parts = language.split(";q=")
-
-        if len(parts) == 1:
-            parsed_languages.append((parts[0].strip(), 1.0))
-
-        else:
-            parsed_languages.append((parts[0].strip(), float(parts[1])))
-
-    parsed_languages.sort(key=lambda x: x[1], reverse=True)
-
-    return [lang.lower() for lang, _ in parsed_languages]
+    parsed = []
+    for language in accept_language.split(","):
+        parts = [part.strip() for part in language.split(";") if part.strip()]
+        if not parts:
+            continue
+        name = parts[0].lower()
+        if "=" in name or any(ch.isspace() for ch in name):
+            continue
+        quality = 1.0
+        valid = True
+        for parameter in parts[1:]:
+            key, sep, value = parameter.partition("=")
+            if sep and key.strip().lower() == "q":
+                try:
+                    quality = float(value.strip())
+                except ValueError:
+                    valid = False
+                if not 0.0 <= quality <= 1.0:
+                    valid = False
+        if valid and quality > 0.0:
+            parsed.append((name, quality))
+    parsed.sort(key=lambda item: item[1], reverse=True)
+    return [name for name, _ in parsed]
 
 
 def select_language(accepted_languages, available_languages):
